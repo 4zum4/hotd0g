@@ -56,6 +56,57 @@ jobs:
           path: hotd0g-unsigned.ipa
           if-no-files-found: error
 
+  build-app-manual:
+    name: Manual hotd0g.ipa, no .xcodeproj (Path A2)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Path A2 fallback: compiles the exact same Swift/ObjC sources with
+      # swiftc directly. Completely avoids the .xcodeproj, so the
+      # format-110 (Xcode 27) vs Xcode 26.6 problem cannot occur.
+      # Produces the same unsigned app bundle; Sideloadly signs it later.
+      - name: Build manually with swiftc (no project file)
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun -sdk iphoneos --show-sdk-path)
+          xcodebuild -version || true
+          APP="$RUNNER_TEMP/Payload/hotd0g.app"
+          mkdir -p "$APP"
+          sed -e 's/$(EXECUTABLE_NAME)/hotd0g/g' \
+              -e 's/$(PRODUCT_BUNDLE_IDENTIFIER)/com.example.hotd0g/g' \
+              -e 's/$(PRODUCT_NAME)/hotd0g/g' \
+              -e 's/$(MARKETING_VERSION)/1.0/g' \
+              -e 's/$(CURRENT_PROJECT_VERSION)/1/g' \
+              poc/hotd0g/Info.plist > "$APP/Info.plist"
+          swiftc \
+            -sdk "$SDK" \
+            -target arm64-apple-ios17.0 \
+            -swift-version 5 \
+            -O \
+            -import-objc-header poc/hotd0g/Bridging-Header.h \
+            -Xcc -fobjc-arc \
+            -Xcc -Ipoc/hotd0g \
+            poc/hotd0g/Hotd0gApp.swift \
+            poc/hotd0g/ContentView.swift \
+            poc/hotd0g/Hotd0gShim.m \
+            -framework Foundation \
+            -framework UIKit \
+            -framework SwiftUI \
+            -framework FileProvider \
+            -o "$APP/hotd0g"
+          ls -lh "$APP"
+          file "$APP/hotd0g"
+          plutil -p "$APP/Info.plist" | head -30
+          (cd "$RUNNER_TEMP" && zip -qry hotd0g-manual-unsigned.ipa Payload)
+          ls -lh "$RUNNER_TEMP/hotd0g-manual-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hotd0g-manual-unsigned-ipa
+          path: hotd0g-manual-unsigned.ipa
+          if-no-files-found: error
+
   build-dylib:
     name: libhotd0g.dylib (Path B, injection)
     runs-on: macos-latest
