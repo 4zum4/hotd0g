@@ -31,6 +31,10 @@ jobs:
             poc/hotd0g.xcodeproj/project.pbxproj
           grep -n 'objectVersion\|LastUpgradeCheck' poc/hotd0g.xcodeproj/project.pbxproj
 
+      # IPHONEOS_DEPLOYMENT_TARGET=16.0 overrides upstream's 17.0: lab device
+      # is iOS 16.7.12 (within affected 15.0-27.3 range) and Sideloadly failed
+      # with DeviceOSVersionTooLow ("Have 16.7.12; need 17.0"). 16.0 is the
+      # floor because ContentView uses NavigationStack (iOS 16+).
       - name: Build unsigned .app
         run: |
           xcodebuild -project poc/hotd0g.xcodeproj \
@@ -41,6 +45,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             build
 
       - name: Package unsigned .ipa
@@ -81,7 +86,7 @@ jobs:
               poc/hotd0g/Info.plist > "$APP/Info.plist"
           swiftc \
             -sdk "$SDK" \
-            -target arm64-apple-ios17.0 \
+            -target arm64-apple-ios16.0 \
             -swift-version 5 \
             -O \
             -import-objc-header poc/hotd0g/Bridging-Header.h \
@@ -98,8 +103,8 @@ jobs:
           ls -lh "$APP"
           file "$APP/hotd0g"
           plutil -p "$APP/Info.plist" | head -30
-          (cd "$RUNNER_TEMP" && zip -qry hotd0g-manual-unsigned.ipa Payload)
-          ls -lh "$RUNNER_TEMP/hotd0g-manual-unsigned.ipa"
+          (cd "$RUNNER_TEMP" && zip -qry "$GITHUB_WORKSPACE/hotd0g-manual-unsigned.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/hotd0g-manual-unsigned.ipa"
 
       - uses: actions/upload-artifact@v4
         with:
