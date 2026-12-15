@@ -31,6 +31,18 @@ jobs:
             poc/hotd0g.xcodeproj/project.pbxproj
           grep -n 'objectVersion\|LastUpgradeCheck' poc/hotd0g.xcodeproj/project.pbxproj
 
+      # Fix for BUILD FAILED with deployment target 16.0 (run 6e630f6):
+      #   ContentView.swift:70: error: 'onChange(of:initial:_:)' is only
+      #   available in iOS 17.0 or newer
+      # Upstream uses the iOS17+ two-parameter onChange { _, _ in }. Switch
+      # to the pre-iOS17 single-parameter form { _ in } (deprecated but
+      # still working on iOS 17+). Only occurrence in the codebase.
+      - name: Patch SwiftUI onChange for iOS 16 target
+        run: |
+          perl -i -pe 's/\.onChange\(of: console\.output\) \{ _, _ in/.onChange(of: console.output) { _ in/' \
+            poc/hotd0g/ContentView.swift
+          grep -n 'onChange' poc/hotd0g/ContentView.swift
+
       # IPHONEOS_DEPLOYMENT_TARGET=16.0 overrides upstream's 17.0: lab device
       # is iOS 16.7.12 (within affected 15.0-27.3 range) and Sideloadly failed
       # with DeviceOSVersionTooLow ("Have 16.7.12; need 17.0"). 16.0 is the
@@ -71,6 +83,12 @@ jobs:
       # swiftc directly. Completely avoids the .xcodeproj, so the
       # format-110 (Xcode 27) vs Xcode 26.6 problem cannot occur.
       # Produces the same unsigned app bundle; Sideloadly signs it later.
+      - name: Patch SwiftUI onChange for iOS 16 target
+        run: |
+          perl -i -pe 's/\.onChange\(of: console\.output\) \{ _, _ in/.onChange(of: console.output) { _ in/' \
+            poc/hotd0g/ContentView.swift
+          grep -n 'onChange' poc/hotd0g/ContentView.swift
+
       - name: Build manually with swiftc (no project file)
         run: |
           set -euo pipefail
